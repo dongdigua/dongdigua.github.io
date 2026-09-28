@@ -4,7 +4,7 @@
 - 是: 哺乳纲 灵长目 人科 人属 智人, 可能是: 方块人, 不是: 伪人/猫娘/赛博生命
 
 - I use AAAAArch btw
-- Emacs > Vim, Sway > GNOME > KDE
+- Emacs > Vim, Niri > Sway > KDE > GNOME, GTK > Qt
 - Firefox 和 Thunderbird 忠实用户
 - Fonts: IntoneMono NF
 - 会: Elixir > Rust > Python

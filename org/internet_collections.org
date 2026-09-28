@@ -65,6 +65,8 @@ An internet with links.
 *** [[https://daniel.haxx.se/blog/2026/01/26/the-end-of-the-curl-bug-bounty/][The end of the curl bug-bounty]]
 *** [[https://windliang.wang/2026/03/31/杀死那个写代码的人][杀死那个写代码的人 (ryf 392)]]
 *** [[https://github.com/Lularible/ptp-book][PTP技术书 — 从思想实验到协议实现 (汽车电子七部曲) (ryf 401)]]
+*** [[https://about.villv.tech/doc/sse-avx-tutorial.txt][AVX 导致同一二进制在不同路径下运行性能差 2.2 倍]]
+*** [[https://simonwillison.net/2025/Jul/3/adam-gordon-bell/][When AI Codes, What’s Left for me? (ryf 356)]]
 
 ** [[http://www.paulgraham.com/todo.html][Paul Graham]]
 ** [[http://www.qiusir.com/][qiusir]]                                                            :rssub:
@@ -420,7 +422,21 @@ Gemini is a technical solution to an emotional problem.
 ** [[https://shukla.io/blog/][Nishant Shukla]]
 *** [[https://shukla.io/blog/2026-07/cccx.html][Spatial languages]]
 *** [[https://shukla.io/blog/2026-03/sway.html][Game of Sway]]
-
+**  [[https://cytrogen.icu][Cytrogen]]
+超级酷的城堡地图式的主页，♀
+gemini://cytrogen.icu
+** [[https://eltr.ac][Eltrac]]
+*** [[https://www.geedea.pro][極客死亡計劃]]
+- [[https://www.geedea.pro/essays/git-with-trolley/][如何用电车难题理解 Git]]
+** [[https://kunagisa.moe/][猫川漫记]]
+- [[https://kunagisa.moe/2026/09/14/finding-treasuries-mac-os-on-wahway-qingyun-w515y/][寻宝记：华果山吗喽王（或：我是如何爱上在华为机器上启动 macOS 的）]]
+  🤯
+- [[https://kunagisa.moe/2026/02/08/computer-inside-a-bag-of-computer-inside-a-bag-of-computer/][电脑袋内袋装电脑]]
+** [[https://jia.je][杰哥的{教学，运维，编程，调板子}小笔记]]
+清华大学计算机系博士后陈嘉杰
+- [[https://jia.je/hardware/2026/09/24/loongson-cpu-erratum/][一颗 CPU 的原子指令，一个打包死循环：LA664 丢失更新事件始末]]
+  - [[https://jia.je/hardware/2026/08/18/loongleak-loongbleed/][谈谈龙芯的 LoongLeak 漏洞]]
+- [[https://jia.je/misc/2026/04/12/ai-era-cs-education/][AI 时代的本科 CS 教育随想 (zine#2)]]
 # LABLE
 
 
@@ -619,6 +635,7 @@ handle writing through this interplanetary loop.
 *** [[https://youtu.be/z3pV6FHvcgM][VibeOS - Fully Hallucinated Operating System]]
 *** [[https://youtu.be/bSZYNP41xqA][We made the best OPNsense arm64 router on the market (hardware offloading, claude)]]
 *** [[https://youtu.be/XdoPEcibQdg][Doom on MiBand]]
+*** [[https://youtu.be/09OdIie-_jQ][Running Linux in a Minecraft Post Effect Shader]]
 
 **  [[https://www.youtube.com/@Computerphile][<C>]]
 *** [[https://youtu.be/BAo5C2qbLq8][Network Time Protocol (NTP)]]

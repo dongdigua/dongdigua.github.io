@@ -79,3 +79,6 @@ org.freedesktop.impl.portal.Settings=darkman;gtk
 * 2026-03-30
 lua 更新 5.5.0 了，导致 rime-ice 有个 bug
 https://github.com/iDvel/rime-ice/pull/1503
+
+* 2026-08-27
+15:40 Syyu，21:45 发生鼠标滚轮和键盘（也无法切换 tty）神秘失灵，只有鼠标/触控板移动和按键可用，休眠再唤醒问题消失，dmesg 无线索。

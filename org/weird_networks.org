@@ -138,7 +138,6 @@ No.	Time	Source	Destination	Protocol	Length	Info
    从 =MO= (The Managed address configuration (M) flag indicates that IPv6 addresses are available via DHCPv6.)
    改为 =O= (The Other configuration (O) flag indicates that other information, such as DNS servers, is available via DHCPv6.)
    就可以了。
-
    同时也要注意开服时最好不要同时连网线和 WiFi（虽然这一般来说问题不大，因为一般来说内核会为有线网分配更低的 metric，包会优先走有线）
 
 2. svc 配置

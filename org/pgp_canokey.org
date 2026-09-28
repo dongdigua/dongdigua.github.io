@@ -6,6 +6,13 @@
 
 #+MACRO: ruby @@html:<ruby>$1<rt>$2</rt></ruby>@@
 
+#+BEGIN_CENTER
+*WARNING*
+*File encryption is especially vulnerable to store-now-decrypt-later attacks*: https://words.filippo.io/crqc-timeline/
+GnuPG 2.5.19 adds pq support: https://lists.gnupg.org/pipermail/gnupg-announce/2026q2/000504.html
+Sequoia-PGP is adding pq support: https://sequoia-pgp.org/blog/2025/11/15/202511-post-quantum-cryptography/
+#+END_CENTER
+
 作为一个注重网络隐私进步青年, 当然要使用 PGP +以提升逼格+.
 #+BEGIN_COMMENT
 CITIZENFOUR 多帅呀! 但是嘛, 这话不能放在网页上...
