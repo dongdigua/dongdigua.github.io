@@ -52,3 +52,4 @@ author of offpunk
 => gopher://bitreich.org/                                             + bitreich
 => gemini://thrig.me/                                                 + You descend a maze of stairs...
 => nex://nightfall.city                                               + Nightfall City
+=> gemini://cytrogen.icu                                              + Cytrogen 的胶囊旅馆
