@@ -57,7 +57,7 @@ An internet with links.
 *** [[https://security.opensuse.org/2025/05/07/deepin-desktop-removal.html][Removal of Deepin Desktop from openSUSE due to Packaging Policy Violation 👈🤓]]
 *** [[https://idiallo.com/blog/zipbomb-protection][I use Zip Bombs to Protect my Server (ryf 347)]] [[https://lists.sr.ht/~sircmpwn/sr.ht-discuss/<174705593136.6.10328081465339759602.716154301@ploum.eu>][sr.ht-discuss]]
 *** [[https://blog.arduino.cc/2025/04/22/arduino-is-at-work-to-make-bio-based-pcbs/][Arduino is at work to make bio-based PCBs! (ryf 349)]]
-*** [[https://segmentfault.com/a/1190000004104696][让这世界再多一份 GNU m4 教程 (1)]]
+*** [[https://web.archive.org/web/20151211154425/https://segmentfault.com/a/1190000004104696][让这世界再多一份 GNU m4 教程 (1)]]
 *** [[https://wyb.chinawriter.com.cn/content/201808/01/content27487.html][一个和十万个地球]]
 *** [[https://www.landiannews.com/archives/110368.html][[附删除方法] 百度网盘被发现安装智能看图插件劫持图片打开方式 整个界面还是抄微软的]]
 *** [[https://tonsky.me/blog/syntax-highlighting][I am sorry, but everyone is getting syntax highlighting wrong (ryf 370)]]
@@ -67,6 +67,11 @@ An internet with links.
 *** [[https://github.com/Lularible/ptp-book][PTP技术书 — 从思想实验到协议实现 (汽车电子七部曲) (ryf 401)]]
 *** [[https://about.villv.tech/doc/sse-avx-tutorial.txt][AVX 导致同一二进制在不同路径下运行性能差 2.2 倍]]
 *** [[https://simonwillison.net/2025/Jul/3/adam-gordon-bell/][When AI Codes, What’s Left for me? (ryf 356)]]
+*** [[https://simedw.com/2026/10/21/world-model-terminal/][WorldTUI: I trained a 360M model to pretend to be a terminal (ryf 416)]]
+*** [[https://www.linkedin.com/pulse/ai-tool-rich-hickey-kjl8e]['AI' is Not a Tool by Rich Hickey]]
+bafkreidfd7owtxrjlgyqmq6n5ct7cteaxxxlt2c53qg4xvdzubxdohpkgm
+*** [[https://socialhome.network/content/31594834][THE LAST THING THEY SAID (ryf 423)]]
+*** [[https://blainsmith.com/articles/10th-person/][10th Person (ryf 423)]]
 
 ** [[http://www.paulgraham.com/todo.html][Paul Graham]]
 ** [[http://www.qiusir.com/][qiusir]]                                                            :rssub:
@@ -111,7 +116,15 @@ PKU ✌️👻🌶️
 *** [[https://blog.maxxsoft.net/index.php/archives/146][写一个倒着跑的 x86-64 程序]]
 *** [[https://blog.maxxsoft.net/index.php/archives/162/][JVM 里的逻辑漏洞，居然让你的哈希表慢了 20%！]]
 ** [[https://bellard.org][bellard]]
-
+** [[https://swtch.com/~rsc/][Russ Cox]]
+*** [[https://swtch.com/duffs-device/td-1983.txt][Duffs device]]
+*** [[https://www.acm.org/articles/people-of-acm/2026/russ-cox][People of ACM - Russ Cox]] (ryf 419)
+#+BEGIN_QUOTE
+I think we fundamentally have to insist on the discipline to struggle with that material directly, or else the learning doesn’t happen. It doesn’t accomplish anything to bring a forklift to the gym.
+#+END_QUOTE
+#+BEGIN_QUOTE
+if you compare today’s computers with the ones I had as a kid in the 1980s, they are qualitatively different in almost every way, but that change happened one small step at a time. I expect the impact of AI to be like the impact of all the other changes in computing: many small steps that add up over time to something qualitatively different, not the single incomprehensible leap
+#+END_QUOTE
 
 ** [[https://floooh.github.io/][floooh(The Brain Dump)]]                                                :c:
 since 2007, cpu emulator
@@ -428,6 +441,7 @@ gemini://cytrogen.icu
 ** [[https://eltr.ac][Eltrac]]
 *** [[https://www.geedea.pro][極客死亡計劃]]
 - [[https://www.geedea.pro/essays/git-with-trolley/][如何用电车难题理解 Git]]
+- [[https://www.geedea.pro/article/openbsd/][带刺大黄鱼如何帮我反思软件？]]
 ** [[https://kunagisa.moe/][猫川漫记]]
 - [[https://kunagisa.moe/2026/09/14/finding-treasuries-mac-os-on-wahway-qingyun-w515y/][寻宝记：华果山吗喽王（或：我是如何爱上在华为机器上启动 macOS 的）]]
   🤯
@@ -437,6 +451,22 @@ gemini://cytrogen.icu
 - [[https://jia.je/hardware/2026/09/24/loongson-cpu-erratum/][一颗 CPU 的原子指令，一个打包死循环：LA664 丢失更新事件始末]]
   - [[https://jia.je/hardware/2026/08/18/loongleak-loongbleed/][谈谈龙芯的 LoongLeak 漏洞]]
 - [[https://jia.je/misc/2026/04/12/ai-era-cs-education/][AI 时代的本科 CS 教育随想 (zine#2)]]
+** [[https://vonng.com][老冯云数]]
+** [[https://0xarch.github.io][0xarch]]
+- [[https://0xarch.github.io/posts/gnome-vs-code/][为什么 GNOME 的竞品是 VSCode]]
+- [[https://0xarch.github.io/posts/collections/rustyshit/][锈💩]]
+** [[https://scottaaronson.blog][Shtetl-Optimized]]
+- [[https://scottaaronson.blog/?p=10379][HOLY SHIT HOLY SHIT HOLY SHIT HOLY SHIT]]
+#+BEGIN_QUOTE
+If, in these days of long-prophesied revelation and wonders and terrors, your main worry is your Bitcoin wallet, then go somewhere else for rumors about whether or not ECDSA is broken or whatever. I don’t have what you’re looking for here.
+#+END_QUOTE
+#+BEGIN_QUOTE
+But if you want to be part of the serious conversation on such matters, you’ll first need to set aside your “ooga booga, me only care about Riemann proof if it help me make sharper spear” caveman act.
+#+END_QUOTE
+- [[https://scottaaronson.blog/?p=10405][Now It Can Be Told]]
+#+BEGIN_QUOTE
+What happened was that Charles Hoskinson, one of the many cryptographers briefed on this breakthrough, tweeted a cryptographic hash of the paper title, as a way of committing to it (and proving later that he knew it) without revealing it. But then, extremely amusingly, Michael DeBono used Gemini and Fable to decrypt the title, basically just by guessing every plausible thing it could be.
+#+END_QUOTE
 # LABLE
 
 
@@ -556,10 +586,11 @@ inspiration: Veritasium
 0:57 easy -- difficult, simple -- complex
 **** [[https://youtu.be/ilH6qb1AP6s][Backend Programming in Erlang (pastebeam)]]
 **** TODO [[https://youtu.be/sRGT90fqh4g][Let's Talk about AppImage]]
+**** [[https://youtu.be/7fylNa2wZaU][Can't solve this in Haskell and even Clojure]]
 *** [[https://youtu.be/0rJ94rbdteE][Rust 让你感觉像个天才]]
 *** [[https://youtu.be/nfF91Z6fqGk][CMD 登录B站]]
 *** [[https://youtu.be/crnEygp4C6g][Jeff Geerling: FINALLY! A GPU works on the Raspberry Pi!]]
-*** [[https://youtu.be/jlPaby7suOc][Every Clojure Talk Ever]]
+*** [[https://youtu.be/jlPaby7suOc][Every Clojure Talk Ever (really fun)]]
 *** [[https://youtu.be/CnbVCNIh1NA][Fructure: A Structured Editing Engine in Racket]]
 *** [[https://youtu.be/Fq9chEBQMFE][what if I try to malloc too much memory]]
 *** [[https://youtu.be/zJ-8DZhzBEE][what your favourite pl says about you]]
@@ -636,6 +667,7 @@ handle writing through this interplanetary loop.
 *** [[https://youtu.be/bSZYNP41xqA][We made the best OPNsense arm64 router on the market (hardware offloading, claude)]]
 *** [[https://youtu.be/XdoPEcibQdg][Doom on MiBand]]
 *** [[https://youtu.be/09OdIie-_jQ][Running Linux in a Minecraft Post Effect Shader]]
+*** [[https://youtu.be/7zmuMKR7q8w][Open source is not enough (compiler bootstraping)]]
 
 **  [[https://www.youtube.com/@Computerphile][<C>]]
 *** [[https://youtu.be/BAo5C2qbLq8][Network Time Protocol (NTP)]]
@@ -772,7 +804,6 @@ When I was trying to download this video, I found that youtube-dl was broken!
 [[[ foreign or domestic, requires you to follow Snowden's example. ]]]
 #+END_SRC
 ** [[https://news-web.php.net/php.internals/70691][PHP function hashing mechanism was strlen()]]
-** [[https://swtch.com/duffs-device/td-1983.txt][Duffs device]]
 ** [[https://lists.freedesktop.org/archives/systemd-devel/2022-September/048352.html][Support for unmerged-usr systems will be REMOVED]]
 ** [[https://lore.kernel.org/lkml/20221102084921.1615-3-thunder.leizhen@huawei.com/][Christmas present with Linux 6.2]]
 Huwawei NB!
@@ -872,3 +903,4 @@ Internet Exploiter
 ** [[https://yeluyelu.mynatapp.cc][夜鹭页录]]
 ** [[https://gpg.fail][gpg.fail]]
 ** [[https://jsos.dev][JSOS]]
+** [[https://spritely.institute/hoot/][Hoot: Scheme (guile) on WebAssembly]]
