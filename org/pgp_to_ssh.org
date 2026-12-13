@@ -6,59 +6,77 @@
 再见了，老朋友 PGP，你对于开源和自由运动与集权抗争的象征意义，已经大于实际作用。
 #+END_QUOTE
 
-现有的 PGP 公钥已吊销
+* ChangeLog
+- 2026.1 age v1.3.0 发布啦！支持后量子算法
+- 2026.12 P-256 坠机后吊销 ed25519
+
+* 现有的 PGP 公钥已吊销
 [[file:../pgp]]
 
 请使用 https://github.com/dongdigua.keys
+(GitHub 暂不支持添加后量子的 ssh 公钥)
 #+BEGIN_EXAMPLE
-ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEaLa1tljedAITIh6+VJ9Aqv3bX+HJT+Rn/tHKdDlYCp digua@arch-pc
-256 SHA256:0cvOPPW2ZkYEgXhlBepvtLyOex/ERVfqR1Ipm1pJT4g digua@arch-pc (ED25519)
-+--[ED25519 256]--+
-|         . o*+o B|
-|        ..oE.+ *.|
-|        ..o ..X o|
-|         + . B.= |
-|        S + =.+ .|
-|         + * +.. |
-|          = =.+  |
-|           +.o+o |
-|          o+o=o  |
+ecdsa-sha2-nistp521 AAAAE2VjZHNhLXNoYTItbmlzdHA1MjEAAAAIbmlzdHA1MjEAAACFBAGfEHlxolzrGFUjp6nnQDOpyqzQQzEwj7A9f0DwkpmocxzkEbpc8drRkxA7370LG5COjaNW2LlRTrf5YBKuCgEysAD77XYyKjrIHtdDgsieHdE2ADFtzS1uwkPeL2NZFklXBwg//SLlCNrsrumUUwQryHt5S4kgd6XArapuumvBqPuVjg== digua@arch-t14p
+521 SHA256:AAK7Vvp3nAFcbSENkX6UMl4eDA6IFesYBuhka/1LOpA digua@arch-t14p (ECDSA)
++---[ECDSA 521]---+
+|+.+o+. *O.o      |
+|o= oo.++.X       |
+|=ooo o+.B .      |
+|.=*.  .+ o       |
+|o+...  .S        |
+|.E.  o. o        |
+|  ..o..+         |
+|   o...          |
+|    .            |
 +----[SHA256]-----+
 #+END_EXAMPLE
 
+
 * Why
-简而言之：PGP 太难用了，既然 SSH 能满足我的需求，为何不使用更易用，更现代的方案呢？
+PGP 的各种问题罄竹难书，比如：https://gpg.fail
+简而言之：PGP 太难用了，既然 SSH 广为部署且能满足我的需求，为何不使用更易用、更现代的方案呢？
 
 * Authentication
 很显然，SSH 的本职工作就是 authentication
 
 * Signing
-OpenSSH8 及之后 可以对[[https://www.agwa.name/blog/post/ssh_signatures][任意数据签名]]
+OpenSSH 8 及之后 可以对[[https://www.agwa.name/blog/post/ssh_signatures][任意数据签名]]
 #+BEGIN_SRC sh
-ssh-keygen -Y sign -f ~/.ssh/id_ed25519 -n file file_to_sign
+ssh-keygen -Y sign -f ~/.ssh/id_ecdsa -n file file_to_sign
 #+END_SRC
 
 git >= 2.34.0 可以使用 ssh 签名
 #+BEGIN_SRC sh
 git config --global commit.gpgsign true
 git config --global gpg.format ssh
-git config --global user.signingKey ~/.ssh/id_ed25519.pub
+git config --global user.signingKey ~/.ssh/id_ecdsa.pub
 #+END_SRC
 至于为什么 commit 签名很重要，见：[[https://spencerwoo.com/blog/wait-this-is-not-my-commit][震惊! 竟然有人在 GitHub 上冒充我的身份!]]
 
-（但是 ssh 并没有类似 [[https://man.openbsd.org/signify][signify]] 那样的 -e 选项把消息嵌入签名，对于一些场景还是不够方便）
-
 * Encryption
-SSH 本身不能用来加密文件，但是 [[https://age-encryption.org][age]] 可以使用 SSH key
+OpenSSH 本身不能用 ssh key 来加密文件，但是 [[https://age-encryption.org][age]] 可以使用 SSH key (RSA/ed25519), "As a convenience feature"
+不过（尤其是文件加密这一应用场景）还是应该尽快迁移到后量子加密 https://age-encryption.org/pq-warning
+age 本身也是比 pgp 好上很多的加密工具，用法很简单:
 #+BEGIN_SRC sh
 $ age-keygen -o key.txt
-Public key: age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p
-$ tar cvz ~/data | age -r age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p > data.tar.gz.age
+Public key: age1pq13kecup8ktwqv8wn29qhmj7pehan9rzaff...
+$ tar cvz ~/data | age -r age1pq13kecup8ktwqv8wn29qhmj7pehan9rzaff... > data.tar.gz.age
 $ age --decrypt -i key.txt data.tar.gz.age > data.tar.gz
 #+END_SRC
-也可以看看 SHRIK3 的笔记 https://vnoid.de/~shrik3/docs/age.txt
+也可以看看 SHRIK3 的笔记 https://shrik3.com/post/userland/age_encryption
 
 pass 可以迁移到 passage，并且 [[https://github.com/FiloSottile/passage/pull/52][pull#52]] 很好的解决了 gpg key-id 顺序的问题（如果我同时有硬盘上的和智能卡上的key，gpg 总会先选择智能卡上的）
 但是现在支持不是很广泛，passage 在移动端的支持不好。
 
-(2026.1 update) age v1.3.0 发布啦！支持后量子算法
+
+* 碎碎念：关于 P-256 (以及迟早，所有传统密码学算法) 的坠机
+曾经 ed25519 是多么统一的公钥密码学算法啊，age 可以复用 ssh，minisign 和 signify 密钥格式完全一致。
+现在 age 与 ssh 在后量子算法上天然不兼容
+#+BEGIN_QUOTE
+With RSA and ECC, there was a way to use an authentication key pair to encrypt. With post-quantum algorithms, there is not.
+Encrypting to SSH keys is over.
+-- https://age-encryption.org/pq-warning
+#+END_QUOTE
+minisign 也先 signify 一步踏入后量子
+
+感觉有点。。。分崩离析。。。
