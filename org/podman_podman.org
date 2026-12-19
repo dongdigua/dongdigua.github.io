@@ -1,0 +1,132 @@
+#+TITLE: podman in podman breaks podman outside podman (Pod: Man!)
+#+DATE: <2026-12-19 Sat>
+
+* 症状
+用 [[https://gitlab.com/yrps/tlbx][tlbx]][fn:1] 开了个容器，且 [[https://gitlab.com/yrps/tlbx/-/blob/master/tlbx?ref_type=heads#L78][bind]] 了和宿主不同的 $HOME 目录，里面 /etc/sub{u,g}id 都为空用 uid 1000 跑了个 podman run hello[fn:2]，能跑。
+好了，现在在容器外家目录任何地方运行 =podman --version= 都会爆炸
+#+BEGIN_EXAMPLE
+cannot chdir to /home/digua/Documents: No such file or directory
+#+END_EXAMPLE
+以及退了当前的 tlbx 就进不去了
+
+* 产生原因
+（这一段包含 AI 生成的文字，看不下去就别看）
+
+#+BEGIN_SRC markdown
+这是一个非常经典的 Linux Namespace + Rootless Podman 碰撞事故。一句话总结原因：
+
+,**容器里跑的 Podman 劫持了宿主机的 rootless `pause` 进程文件（`pause.pid`），导致宿主机运行 `podman --version` 时直接 `setns()` 钻进了 `tlbx` 容器的 mount namespace 里。**
+
+而在 `tlbx` 容器的视角里，`/home/digua` 挂的是 `$HOME/tlbx`，里面根本没有 `Documents` 目录，于是 `chdir` 直接炸了。
+
+---
+
+### 案发现场还原
+
+你脚本里的这 4 个参数刚好凑齐了触发条件：
+```sh
+--pid host \
+--userns=keep-id \
+--volume "$XDG_RUNTIME_DIR:$XDG_RUNTIME_DIR" \
+--volume $HOME/tlbx:/home/$user:rslave \
+```
+
+完整链路如下：
+
+1. **为什么容器内 `/etc/sub{u,g}id` 为空还能跑 `podman run hello`？**
+   - 当 `/etc/sub{u,g}id` 为空时，rootless Podman 会降级成 **single-mapping** 模式（只把当前 UID 1000 映射成新 userns 里的 UID 0）。`hello` 这种纯 root 文件的简单镜像不涉及多 UID，所以能正常跑起来。
+   - 但即便在 single-mapping 模式下，容器里的 Podman 依然会创建一层嵌套的 **user namespace + mount namespace**，并启动一个 **pause 进程**（通常是 `catatonit`）来保活这组 namespace。
+
+2. **容器内 Podman 覆盖了宿主机的 `pause.pid`**
+   - Rootless Podman 会在 `$XDG_RUNTIME_DIR/libpod/tmp/pause.pid` 记录 pause 进程的 PID。
+   - 因为你把宿主机的 `$XDG_RUNTIME_DIR`（`/run/user/1000`）原样 bind-mount 进了容器，容器里的 Podman 看到了宿主机原来的 `pause.pid`。
+   - 但容器处在 `--userns=keep-id` 的**子 user namespace** 里，既无法 `setns()` 回到父（宿主机）user namespace，也因为权限不足（`EACCES`）读不了宿主机 pause 进程的 `/proc/<pid>/environ`，于是容器内的 Podman 将其判定为失效/陈旧的 PID 文件并删掉重建，把**容器内新起的 pause 进程的 PID** 写进了共享的 `$XDG_RUNTIME_DIR/libpod/tmp/pause.pid`。
+   - 又因为 `--pid host`，这个容器内进程的 PID 在宿主机上也是完全有效的同一个 PID。
+
+3. **为什么宿主机连 `podman --version` 都会受影响？**
+   - Rootless Podman 在 `pkg/rootless/rootless_linux.c` 中有一个 **C constructor**，在 Go 的 `main()` 甚至还没来得及解析 `--version` 之前就会先执行：
+     1. 记录当前工作目录 `cwd`。
+     2. 读取 `$XDG_RUNTIME_DIR/libpod/tmp/pause.pid`。
+     3. 尝试 `setns()` 加入该 pause 进程的 user namespace 和 mount namespace。
+   - 虽然“子 userns → 父 userns”被内核禁止，但**“父 userns → 子 userns”是允许的**：这层嵌套 userns 的 owner 在内核中映射回来依然是宿主机 UID 1000，所以宿主机的 `podman` 对它拥有 `CAP_SYS_ADMIN`，于是**丝滑地 `setns()` 钻进了容器的 mount namespace**！
+
+4. **为什么 `~` 和 `/tmp` 正常，`~/Documents` 会报错？**
+   - `setns()` 切进容器的 mount namespace 之后，Podman 会尝试 `chdir()` 回之前保存的 `cwd`：
+     - 在 `~`（`/home/digua`）：容器里有 `/home/digua`（虽然实际上是 `$HOME/tlbx`）→ `chdir` 成功 → `podman --version` 正常。
+     - 在 `/tmp`：容器根文件系统自带 `/tmp` → `chdir` 成功 → `podman --version` 正常。
+     - 在 `~/Documents`（`/home/digua/Documents`）：`$HOME/tlbx` 下没有 `Documents` 目录 → `chdir` 失败 → 报错 `cannot chdir to /home/digua/Documents: No such file or directory`。
+  
+### 根治方案
+
+核心原因是：**宿主机和容器内的 Podman 绝对不能共享 `$XDG_RUNTIME_DIR/libpod`（以及 `containers`/`crun`）**。
+
+> 注意：因为 `rootless_linux.c` 的 C constructor 直接读环境变量 `XDG_RUNTIME_DIR`，所以**只改容器内的 `containers.conf` 或 `storage.conf` 是拦不住的**，必须从 `XDG_RUNTIME_DIR` 或挂载点上隔离。
+
+可选方案：
+
+1. **在 `tlbx` 里遮盖掉 Podman 的运行时子目录（最无痛，不影响 Wayland/DBus/PipeWire socket）**
+   在 `tlbx-init` 脚本里，把共享出来的 `$XDG_RUNTIME_DIR` 下那几个 Podman 目录用容器本地目录或 `tmpfs` 遮盖掉（因为 `tlbx-init` 以容器 root 运行，且默认绑定挂载是 `private`，不会反向传播回宿主机）：
+   ```sh
+   # 加在 tlbx-init 创建完 $user 之后：
+   for d in libpod containers crun; do
+       mkdir -p "/run/user/$uid/$d"
+       mount -t tmpfs -o "mode=0700,uid=$uid,gid=$(id -g "$user")" tmpfs "/run/user/$uid/$d"
+   done
+   ```
+2. **或者不整体挂载 `$XDG_RUNTIME_DIR`**
+   如果不需要把宿主机整个 `/run/user/$uid` 暴露给容器，只按需挂载具体的 socket（如 `bus`、`wayland-0`、`pipewire-0`、`pulse` 等），容器内使用独立的 `XDG_RUNTIME_DIR`（脚本里的 `$prg-init` 也可以改放到 `/tmp` 或容器内独立路径）。
+
+#+END_SRC
+
+* 解决方案
+其实平常为了跑一些与宿主文件系统隔离的东西，没必要用 distrobox/toolbox/tlbx 这一套， container create 之后就不能改挂载的目录这一点太不灵活，
+我当前也是在逐步迁移到 bwrap 的方案（但是还有一些老容器没动），还没搞类似 tlbx 那种自动的容器 init
+
+（这个其实是从我之前随便搓的 sandbox-pwd 改的）
+#+BEGIN_SRC sh
+alias sandbox-pwd='bwrap --unshare-pid --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/bin /sbin --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind /etc /etc --proc /proc --tmpfs /tmp --dev-bind /dev /dev --ro-bind-try $XDG_RUNTIME_DIR/$WAYLAND_DISPLAY $XDG_RUNTIME_DIR/$WAYLAND_DISPLAY --bind $(pwd) $(pwd)'
+#+END_SRC
+
+“隔离的 rootfs”就应该是一个躺在文件系统里的 rootfs（而不是一堆叠起来的 overlayfs），简单用 bwrap 挂一下就行，这样可以很方便的调整要挂载什么目录
+比如这里我就不是像 tlbx 那样把 =XDG_RUNTIME_DIR= 一口气挂进去的
+#+BEGIN_SRC sh
+#!/bin/sh -x
+set -eu
+
+[ "$PWD" = "$HOME" ] && exit 1
+
+CHROOT=${CHROOT:-debian-0}
+WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-wayland-1}
+CHROOT_DIR="$HOME/STUFF/rootfs/$CHROOT"
+
+if [ "$#" -eq 0 ]; then
+  set -- -- bash
+fi
+
+bwrap \
+  --bind "$CHROOT_DIR" / \
+  --dev-bind /dev /dev \
+  --proc /proc \
+  --tmpfs /tmp \
+  --tmpfs /run \
+  --ro-bind /sys /sys \
+  --ro-bind /etc/resolv.conf /etc/resolv.conf \
+  --unshare-uts \
+  --hostname "$CHROOT" \
+  --setenv SHELL /usr/bin/bash \
+  --bind $(pwd) $(pwd) \
+  --ro-bind-try $XDG_RUNTIME_DIR/$WAYLAND_DISPLAY $XDG_RUNTIME_DIR/$WAYLAND_DISPLAY \
+  --ro-bind-try $XDG_RUNTIME_DIR/bus $XDG_RUNTIME_DIR/bus \
+  --ro-bind-try /tmp/.X11-unix /tmp/.X11-unix \
+  "$@"
+#+END_SRC
+
+这样就可以极方便地
+#+BEGIN_SRC sh
+alias pi='CHROOT=debian-0 rootfsrun -- bash -lc pi'
+#+END_SRC
+
+
+* Footnotes
+[fn:1] 不喜欢 distrobox 和 toolbox 是因为它们都会极大的暴露宿主机 =/:/run/host:rslave= ，tlbx 就一个不到 300 行的脚本改着也方便
+[fn:2] 为什么今天才发现，因为之前都是有意不在 tlbx 里跑 podman，今天图省事就嵌套跑了

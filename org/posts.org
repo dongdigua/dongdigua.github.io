@@ -3,6 +3,7 @@
 #+HTML_HEAD: <link rel='stylesheet' href='css/toc.css' />
 
 * Posts
+- [[file:podman_podman.org][2026-12-19 : podman in podman breaks podman outside podman (Pod: Man!)]]
 - [[file:mc2_chats.org][2026-07-16 : Minecraft 随想录#2 一些聊天记录]]
 - [[file:minecraft_java25_benchmark.org][2026-07-04 : Java 25 的 Minecraft 跑分大比拼]]
 - [[file:erlang27_ssh_perf.org][2026-03-07 : Performance Issue in Erlang ssh output handling (fixed in OTP 28)]]
