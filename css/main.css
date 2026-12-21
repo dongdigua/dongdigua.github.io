@@ -504,6 +504,9 @@ th:last-child, td:last-child {
     .status p:last-child {
         color: #66ccff;
     }
+    .footpara {
+        color: #cdd6f4;
+    }
 }
 
 @media screen and (max-width: 1026px) and (prefers-color-scheme: dark) {
