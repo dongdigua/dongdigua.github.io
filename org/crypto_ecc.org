@@ -1,0 +1,365 @@
+#+TITLE: 尝试理解现代密码学（一）：椭圆曲线密码
+#+DATE: <2026-12-27 Sun>
+#+LANGUAGE: zh-CN
+#+OPTIONS: \n:nil
+
+2026Q4，引一位网安的学长的话，“真是百月未有之大变局”。
+以防你还不知道发生了什么，据多方信息来源[fn:1][fn:2][fn:3][fn:4]，基本可以确定，256 位椭圆曲线密码已经密码学意义上坠机，即无法提供足够比特数的安全性。
+过去二十多年内，椭圆曲线密码学（在前量子意义上）一直被认为是安全又高效的选择，尤其是 Curve25519，[[file:pgp_to_ssh.org][无处不在]]。
+#+BEGIN_QUOTE
+Since 2013, Curve25519 has become the de facto alternative to P-256, being used in a wide variety of applications.
+-- [[https://en.wikipedia.org/wiki/Curve25519][Wikipedia]]
+#+END_QUOTE
+在这件事的不到两个月前，NIST 椭圆曲线的参数来源被找到了[fn:5][fn:6]，这意味着 NIST 大抵确实没有在参数中藏后门。
+
+但是，我还从没完全理解椭圆曲线密码的原理，所以想借此事件机会（正好也期末比较闲），
+把已是过去式的[fn:9] *椭圆曲线密码* 和密码学的未来—— *基于格的后量子密码* 都捋一遍。
+以类似综述的形式，正文中以 =- 列表形式= 提供的链接包含了本文未复述但很重要的知识，请自行跟随链接阅读。
+
+坐好咯!
+
+大纲主要参考 https://fangpenlin.com/posts/2019/10/07/elliptic-curve-cryptography-explained/
+但这篇有些地方讲得还是有点浅，本文会在必要的地方进行延拓。
+
+* 椭圆曲线是啥
+形如 $y^2=x^3+ax+b$
+
+此处我自己写的一定不会比 John D. Cook 讲得好，所以这里直接移步他的文章
+- https://www.johndcook.com/blog/2019/02/21/what-is-an-elliptic-curve/
+  - https://www.johndcook.com/blog/2019/02/24/the-point-at-infinity/
+
+但名字带个“椭圆”的椭圆曲线和椭圆有啥关系，这点维基百科和上述文章都一笔带过地说和（数分书[fn:7]中也是一笔带过的）椭圆积分有关
+- https://hyperelliptic.org/tanja/teaching/crypto21/ecc-4.pdf
+  第 16 页指出了椭圆积分与 Edwards 曲线（四次）的显然联系
+
+\begin{gathered}
+\int\sqrt{\frac{1-e^2x^2}{1-x^2}}dx=\int\frac{dx}{y}\\
+x^2+y^2=1+e^2x^2y^2
+\end{gathered}
+
+根据下文 [[#25519]] twisted Edwards 到 Montgomery 到 Weierstrass 的变换，就可以得到上述的椭圆曲线形式。
+
+* 椭圆曲线上点的相加
+首先是实数域上
+[[https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c1/ECClines.svg/1920px-ECClines.svg.png]]
+其推导见
+- https://en.wikipedia.org/wiki/Elliptic_curve#Algebraic_interpretation
+求 R 使得 P+Q+R=0
+\begin{aligned}
+s&=\frac{x_P^2+x_Px_Q+x_Q^2+a}{y_P+y_Q} (y_P+y_Q \neq 0) \\
+s&=\frac{y_P-y_Q}{x_P-x_Q} (x_P \neq x_Q) \\
+x_R&=s^2-x_P-x_Q \\
+y_R&=y_P-s(x_P-x_R)
+\end{aligned}
+
+但显然这会造成浮点误差，更重要的一点是实数域上椭圆曲线不存在离散对数难题，所以密码学中用有限域算术
+$y^{2} \equiv x^{3} + a x + b\pmod{p}$
+即找到一些点，满足上述式子。
+这些点乍一看不一定在原来实数域的曲线上
+[[https://fangpenlin.com/images/2019-10-07-elliptic-curve-cryptography-explained/elliptic-curve-on-finite-field.png]]
+但实际上是原曲线在模 p 甜甜圈上回绕的整点（这个系列的视频非常好）
+- https://youtu.be/mFVKuFZ29Fc?t=17
+
+对于群阶为合数（整个曲线上含合数个元素）的有限域上椭圆曲线，有阶为其因子的子群。
+- https://trustica.cz/en/blog/2018/04/26/elliptic-curves-prime-order-curves/
+所以我们希望群阶为足够大素数
+[[https://trustica.cz/media/frame-2802.png]]
+或者至少一些子群阶为足够大素数，在这上选取基点。
+（见下方 [[#25519][25519]] h=8）
+
+有限域上的加法也是两点相连求斜率交于第三点，而同一点自身相加则需要找到那条经过该点的（回绕）曲线的斜率。
+由于上述求和公式为代数恒等式，所以仍然成立。
+- https://andrea.corbellini.blog/ecc/interactive/modk-add.html
+
+有限域上的除法，其实是乘法逆元，即 python 中的 =pow(n, -1, p)=
+- https://andrea.corbellini.blog/2015/05/23/elliptic-curve-cryptography-finite-fields-and-discrete-logarithms/#division-modulo-p
+
+用代码来描述（参考[[https://github.com/fangpenlin/elliptic-curve-explained/blob/master/elliptic-curve-on-finite-field.ipynb][这个 notebook]]）<<weierstrass-add>>
+上述的统一斜率公式由于有 $y_P+y_Q$ 分母不能为 0，所以实际实现中还是要用分类讨论的斜率公式
+#+BEGIN_SRC python
+class Point:
+    def __init__(self, x=None, y=None):
+        self.x = None if x is None else x % P
+        self.y = None if y is None else y % P
+
+    def __add__(self, other):
+        if self.x is None:
+            return other
+        if other.x is None:
+            return self
+        if self.x == other.x:
+            if (self.y + other.y) % P == 0:
+                return Point() # O at inf
+            else:
+                s = (3 * self.x**2 + A) * pow((2 * self.y), -1, P) % P
+        else:
+            s = (other.y - self.y) * pow((other.x - self.x), -1, P) % P
+        x = s**2 - self.x - other.x
+        y = self.y - s * (self.x - x)
+        return Point(x, -y)
+
+    def __repr__(self):
+        return f'Point({self.x}, {self.y})'
+#+END_SRC
+
+当然也可以先定义有限域上的运算<<F>>，参考 https://ecchacks.cr.yp.to/finitefield.html
+#+BEGIN_SRC python
+def F(p):
+    # caveat: caller must ensure that p is prime
+    class F:
+        def __init__(self, x):
+            self.int = x % p
+        def __str__(self):   return str(self.int)
+        __repr__ = __str__
+        def __eq__(a, b):    return a.int == b.int
+        def __ne__(a, b):    return a.int != b.int
+        def __hash__(a):     return hash(a.int)
+        def __add__(a, b):   return F(a.int + b.int)
+        def __sub__(a, b):   return F(a.int - b.int)
+        def __neg__(a):      return F(-a.int)
+        def __mul__(a, b):   return F(a.int * b.int)
+        def __truediv__(a, b):
+            # caveat: caller must ensure that b is nonzero
+            return a * F(pow(b.int, p - 2, p))
+    return F
+
+def add(p, q):
+    xp, yp = p
+    xq, yq = q
+    if xp is None:
+        return q
+    if xq is None:
+        return p
+    if xp == xq:
+        if yp == -yq:
+            return (None, None) # O at inf
+        else:
+            s = (F(P)(3) * xp * xp + A) / (F(P)(2) * yp)
+    else:
+        s = (yq - yp) / (xq - xp)
+    x = s * s - xp - xq
+    y = yp - s * (xp - x)
+    return (x, -y)
+#+END_SRC
+
+通过加法可以得到标量乘法 Q=nP，其复杂度为 O(logn)，用倍加类似快速幂
+
+* 复杂度
+- https://andrea.corbellini.blog/2015/06/08/elliptic-curve-cryptography-breaking-security-and-a-comparison-with-rsa/
+
+* ECDH & 加密
+ECDH 是椭圆曲线上标量乘法的一个很自然的应用，大多数讲得很浅的文章都止步于此
+- https://fangpenlin.com/posts/2019/10/07/elliptic-curve-cryptography-explained/#lets-meet-at-a-secret-coordinate
+
+* ECDSA
+签名算法就没那么显然了，从校验反推签名似乎更便于理解
+- https://andrea.corbellini.blog/2015/05/30/elliptic-curve-cryptography-ecdh-and-ecdsa/#signing-with-ecdsa
+
+* 25519
+:PROPERTIES:
+:CUSTOM_ID: 25519
+:END:
+
+“25519” 系列的密码几乎是 256 位椭圆曲线坠机之前最广泛使用的密码了，有几个包含“25519”的名词：Curve25519, X25519, edwards25519, Ed25519
+其定义分别是
+
+Curve25519: $y^2 \equiv x^3+486662x^2+x\pmod{2^{255}-19}$, X25519 是其 ECDH \\
+edwards25519: $-x^2+y^2 \equiv 1-\frac{121665}{121666}x^2y^2\pmod{2^{255}-19}$, Ed25519 是其签名方案
+
+Curve25519 是 Montgomery elliptic curve，edwards25519 是 twisted Edwards curve，两者可互转，而最开始提到的 $y^2=x^3+ax+b$ 形式叫 Weierstrass form
+- https://www.johndcook.com/blog/2025/08/13/weierstrass-montgomery-edwards/
+  参数变换
+- https://www.johndcook.com/blog/2025/07/28/equivalent-curves/
+  双有理等价
+
+从速度上考虑，Curve25519 常用于密钥交换，edwards25519 常用于数字签名
+
+不同于 Weierstrass 可以找到系数 a 和 b 使得曲线的阶为质数，Montgomery 和 twisted Edwards 曲线的阶数总是 4 的倍数，
+一般挑一个小系数 $h=4n$ 乘以大质数 $\ell$ 为阶的曲线，只有阶为 $\ell$ 的子群可用于密码学。Curve25519 和 edwards25519 h=8<<h>>
+- https://loup-vaillant.fr/tutorials/cofactor
+
+** Montgomery
+$By^2=x^3+Ax^2+x$
+
+在 (x, y) 平面上，只需进行一些缩放和平移，就能变换为 Weierstrass form，所以加法也是连线求交点再对称。
+但是 Montgomery 有一种更高效的算法，用射影坐标减少求逆 $P=(X:Z)$, $x=X/Z$, Z=0 为无穷远点
+
+射影坐标将在下文 [[#real-world-ed25519]] 介绍
+
+** (twisted) Edwards
+Edwards $x^2+y^2=1+d \cdot x^2y^2$, twisted Edwards $ax^2+y^2=1+d \cdot x^2y^2$
+
+[[https://cr.yp.to/talks/2008.05.12/zoo/half-edwards.png]] \\
+Edwards 曲线上的相加就没有普通椭圆曲线连线那样直观了，但把 a=1, d=0 直观上就是一个圆，加法就像表盘上的加法
+- https://ecchacks.cr.yp.to/clockadd.html
+
+(twisted) Edwards 的零元 $\mathcal{O}$ 在 (0,1)，（在 edwards25519 的参数下）公式是统一且完备的，不会出现像[[weierstrass-add][上述]] Weierstrass form 的对于无穷远点的特判。
+$(x_1,y_1) + (x_2,y_2) = (\frac{x_1y_2+y_1x_2}{1+dx_1x_2y_1y_2} , \frac{y_1y_2-ax_1x_2}{1-dx_1x_2y_1y_2})$
+
+*** EdDSA
+EdDSA 的算法设计相比 ECDSA 更直观，其区别并不是因为数学本质上的（加法和标量乘的规律是一致的），
+而是因为 [[https://en.wikipedia.org/wiki/Schnorr_signature][Schnorr 的专利在 2008 年过期了]]，而 ECDSA 时代不得不绕开专利。。。
+- https://slowli.github.io/ed25519-quirks/
+
+* 真实世界的 Ed25519
+:PROPERTIES:
+:CUSTOM_ID: real-world-ed25519
+:END:
+
+有一个很 naïve 的 python 实现 https://ed25519.cr.yp.to/python/ed25519.py 与 https://ecchacks.cr.yp.to/edwardsadd.html 无太大区别。\\
+OpenSSH 的 [[https://anongit.mindrot.org/openssh.git/tree/ed25519.c][ed25519 实现]]中有 =ge25519_p2= =ge25519_p3= =ge25519_p1p1= =ge25519_precomp= =ge25519_cached= 结构，是参考 ref10[fn:8] 的加速版实现。
+下面以更简洁的 ref[fn:8] 基本参考实现为例
+
+让我们开始吧！
+
+#+BEGIN_SRC c
+// ge25519.h
+typedef struct
+{
+  fe25519 x;
+  fe25519 y;
+  fe25519 z;
+  fe25519 t;
+} ge25519;
+
+// ge25519.c
+#define ge25519_p3 ge25519
+
+typedef struct
+{
+  fe25519 x;
+  fe25519 z;
+  fe25519 y;
+  fe25519 t;
+} ge25519_p1p1;
+
+typedef struct
+{
+  fe25519 x;
+  fe25519 y;
+  fe25519 z;
+} ge25519_p2;
+
+typedef struct
+{
+  fe25519 x;
+  fe25519 y;
+} ge25519_aff;
+#+END_SRC
+ge 为 group element，fe 为 field element（类似[[F]]）。
+ge 有四种表示
+- aff 是仿射坐标，即 x-y 平面
+- p2 是射影平面坐标 $x=X/Z, y=Y/Z$，用于倍点
+- p3 是扩展射影坐标 $x=X/Z, y=Y/Z, xy=T/Z$，用于加法和暴露接口
+- p1p1 $x=X/Z, y=Y/T$，用于中间结果，能方便地转 p2 或 p3
+
+射影的思想就是把一次的 x 变为零次的 X/Z，由 Z 扛下所有除法，最后令 Z=1 即可得到 x
+
+** 倍点
+#+BEGIN_SRC c
+static void dbl_p1p1(ge25519_p1p1 *r, const ge25519_p2 *p)
+{
+  fe25519 a,b,c,d;
+  fe25519_square(&a, &p->x);
+  fe25519_square(&b, &p->y);
+  fe25519_square(&c, &p->z);
+  fe25519_add(&c, &c, &c);
+  fe25519_neg(&d, &a);
+
+  fe25519_add(&r->x, &p->x, &p->y);
+  fe25519_square(&r->x, &r->x);
+  fe25519_sub(&r->x, &r->x, &a);
+  fe25519_sub(&r->x, &r->x, &b);
+  fe25519_add(&r->z, &d, &b);
+  fe25519_sub(&r->t, &r->z, &c);
+  fe25519_sub(&r->y, &d, &b);
+}
+#+END_SRC
+由上述点加公式可知倍点公式 \\
+$(x_3,y_3)=(\frac{2xy}{1+dx^2y^2}, \frac{x^2+y^2}{1-dx^2y^2})$ \\
+再代入 $dx^2y^2=-x^2+y^2-1$ 消掉 d \\
+$(x_3, y_3)=(\frac{2xy}{y^2-x^2}, \frac{x^2+y^2}{2+x^2-y^2})$ \\
+使用射影坐标换元 \\
+$(x_3, y_3)=(\frac{X_3}{Z_3}, \frac{Y_3}{T_3})=(\frac{2XY}{Y^2-X^2}, \frac{-(X^2+Y^2)}{Y^2-2Z^2-X^2})$
+就理解了这段代码
+
+** 点加
+#+BEGIN_SRC c
+static void add_p1p1(ge25519_p1p1 *r, const ge25519_p3 *p, const ge25519_p3 *q)
+{
+  fe25519 a, b, c, d, t;
+
+  fe25519_sub(&a, &p->y, &p->x); /* A = (Y1-X1)*(Y2-X2) */
+  fe25519_sub(&t, &q->y, &q->x);
+  fe25519_mul(&a, &a, &t);
+  fe25519_add(&b, &p->x, &p->y); /* B = (Y1+X1)*(Y2+X2) */
+  fe25519_add(&t, &q->x, &q->y);
+  fe25519_mul(&b, &b, &t);
+  fe25519_mul(&c, &p->t, &q->t); /* C = T1*k*T2 */
+  fe25519_mul(&c, &c, &ge25519_ec2d);
+  fe25519_mul(&d, &p->z, &q->z); /* D = Z1*2*Z2 */
+  fe25519_add(&d, &d, &d);
+  fe25519_sub(&r->x, &b, &a); /* E = B-A */
+  fe25519_sub(&r->t, &d, &c); /* F = D-C */
+  fe25519_add(&r->z, &d, &c); /* G = D+C */
+  fe25519_add(&r->y, &b, &a); /* H = B+A */
+}
+
+static void ge25519_mixadd2(ge25519_p3 *r, const ge25519_aff *q)
+#+END_SRC
+也是类似的推导，不过多出了 $XY=TZ$，读者自证不难
+
+** 标量积
+有了倍点和点加就可以推出（双）标量积（用于验签，所以 _vartime）
+#+BEGIN_SRC c
+void ge25519_double_scalarmult_vartime(ge25519_p3 *r, const ge25519_p3 *p1, const sc25519 *s1, const ge25519_p3 *p2, const sc25519 *s2)
+#+END_SRC
+基点的标量积用的是查表法
+#+BEGIN_SRC c
+void ge25519_scalarmult_base(ge25519_p3 *r, const sc25519 *s)
+{
+  signed char b[85];
+  int i;
+  ge25519_aff t;
+  sc25519_window3(b,s);
+
+  choose_t((ge25519_aff *)r, 0, b[0]);
+  fe25519_setone(&r->z);
+  fe25519_mul(&r->t, &r->x, &r->y);
+  for(i=1;i<85;i++)
+  {
+    choose_t(&t, (unsigned long long) i, b[i]);
+    ge25519_mixadd2(r, &t);
+  }
+}
+#+END_SRC
+
+** clamping
+#+BEGIN_SRC c
+// keypair.c
+
+  az[0] &= 248;
+  az[31] &= 127;
+  az[31] |= 64;
+#+END_SRC
+- https://x25519.xargs.org
+255 位置 0 254 位 置 1 为了限制私钥大小。
+上面的 [[h]] 提到了对于非质数阶曲线需要防范小子群攻击，通过将低三位置 0，由于曲线上任意点都能拆成小子群和质数群的分量和 $Q=Q_{low}+Q_{prime}$，
+乘 8 后小子群的分量就会消失 (%8 == 0)
+
+** pack & unpack
+私钥是一个数（32 字节），公钥一个点是俩数（2x32 字节），编码一个数容易，那如何编码一个点呢？实际上公钥编码后也是 32 字节。
+- https://words.filippo.io/edwards25519-formulas/
+
+
+* Footnotes
+
+[fn:1] https://media.defense.gov/2026/Dec/01/2004039413/-1/-1/0/CSA_Immediate_Actions_Push_Toward_PQC.PDF
+[fn:2] https://words.filippo.io/nsa-advisory/
+[fn:3] https://www.johndcook.com/blog/2026/12/05/dlp-attack/
+[fn:4] https://web.archive.org/web/20261219074731/https://www.kaiyizhang.com/articles/discrete-logarithms.html
+[fn:5] https://words.filippo.io/seeds-solved/
+[fn:6] https://www.johndcook.com/blog/2026/10/17/nist-curves-exonorated/
+[fn:7] 李忠, 方丽萍. 数学分析教程: 上册[M]. 北京: 高等教育出版社, 2008: 311.
+[fn:8] https://bench.cr.yp.to/supercop.html
+[fn:9] 哈基米认为这里应该改成“正在走向落幕的”
