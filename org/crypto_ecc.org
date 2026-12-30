@@ -261,13 +261,13 @@ ge 有四种表示
 static void dbl_p1p1(ge25519_p1p1 *r, const ge25519_p2 *p)
 {
   fe25519 a,b,c,d;
-  fe25519_square(&a, &p->x);
-  fe25519_square(&b, &p->y);
+  fe25519_square(&a, &p->x); // X^2
+  fe25519_square(&b, &p->y); // Y^2
   fe25519_square(&c, &p->z);
-  fe25519_add(&c, &c, &c);
-  fe25519_neg(&d, &a);
+  fe25519_add(&c, &c, &c);   // 2*Z^2
+  fe25519_neg(&d, &a);       // -X^2
 
-  fe25519_add(&r->x, &p->x, &p->y);
+  fe25519_add(&r->x, &p->x, &p->y); // (X+Y)^2
   fe25519_square(&r->x, &r->x);
   fe25519_sub(&r->x, &r->x, &a);
   fe25519_sub(&r->x, &r->x, &b);
@@ -281,7 +281,7 @@ $(x_3,y_3)=(\frac{2xy}{1+dx^2y^2}, \frac{x^2+y^2}{1-dx^2y^2})$ \\
 再代入 $dx^2y^2=-x^2+y^2-1$ 消掉 d \\
 $(x_3, y_3)=(\frac{2xy}{y^2-x^2}, \frac{x^2+y^2}{2+x^2-y^2})$ \\
 使用射影坐标换元 \\
-$(x_3, y_3)=(\frac{X_3}{Z_3}, \frac{Y_3}{T_3})=(\frac{2XY}{Y^2-X^2}, \frac{-(X^2+Y^2)}{Y^2-2Z^2-X^2})$
+$(x_3, y_3)=(\frac{X_3}{Z_3}, \frac{Y_3}{T_3})=(\frac{(X+Y)^2-X^2-Y^2}{-X^2+Y^2}, \frac{-X^2-Y^2)}{Z_3-2Z^2})$ \\
 就理解了这段代码
 
 ** 点加
