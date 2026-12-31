@@ -164,16 +164,11 @@ ECDH 是椭圆曲线上标量乘法的一个很自然的应用，大多数讲得
 “25519 系列”几乎是 256 位椭圆曲线坠机之前最广泛使用的密码了，有几个包含“25519”的名词：Curve25519, X25519, edwards25519, Ed25519
 其定义分别是
 
-Curve25519: $y^2 \equiv x^3+486662x^2+x\pmod{2^{255}-19}$, X25519 是其 ECDH \\
+Curve25519: $y^2 \equiv x^3+486662x^2+x\pmod{2^{255}-19}$, X25519 是其 ECDH，名字来源于只使用 x 坐标 \\
 edwards25519: $-x^2+y^2 \equiv 1-\frac{121665}{121666}x^2y^2\pmod{2^{255}-19}$, Ed25519 是其签名方案
 
 Curve25519 是 Montgomery elliptic curve，edwards25519 是 twisted Edwards curve，两者可互转，而最开始提到的 $y^2=x^3+ax+b$ 形式叫 Weierstrass form
-- https://www.johndcook.com/blog/2025/08/13/weierstrass-montgomery-edwards/
-  参数变换
-- https://www.johndcook.com/blog/2025/07/28/equivalent-curves/
-  双有理等价
-
-从速度上考虑，Curve25519 常用于密钥交换，edwards25519 常用于数字签名
+- https://words.filippo.io/using-ed25519-keys-for-encryption/
 
 不同于 Weierstrass 可以找到系数 a 和 b 使得曲线的阶为质数，Montgomery 和 twisted Edwards 曲线的阶数总是 4 的倍数，
 一般挑一个小系数 $h=4n$ 乘以大质数 $\ell$ 为阶的曲线，只有阶为 $\ell$ 的子群可用于密码学。Curve25519 和 edwards25519 h=8<<h>>
@@ -182,10 +177,28 @@ Curve25519 是 Montgomery elliptic curve，edwards25519 是 twisted Edwards curv
 ** Montgomery
 $By^2=x^3+Ax^2+x$
 
-在 (x, y) 平面上，只需进行一些缩放和平移，就能变换为 Weierstrass form，所以加法也是连线求交点再对称。
-但是 Montgomery 有一种更高效的算法，用射影坐标减少求逆 $P=(X:Z)$, $x=X/Z$, Z=0 为无穷远点
+在 $x-y$ 平面上，只需进行一些缩放和平移，就能变换为 Weierstrass form，所以加法也是连线求交点再对称。
+但是 Montgomery 有一种更高效的算法，用射影坐标减少求逆 $P=(X:Z)$, $x=X/Z$, Z=0 为无穷远点（零元）。
+下文 [[#real-world-ed25519]] 也使用了射影坐标
+- https://en.wikipedia.org/wiki/Montgomery_curve#Montgomery_arithmetic
 
-射影坐标将在下文 [[#real-world-ed25519]] 介绍
+\begin{gathered}
+X_{m+n} = Z_{m-n}((X_m-Z_m)(X_n+Z_n)+(X_m+Z_m)(X_n-Z_n))^2 \\
+Z_{m+n} = X_{m-n}((X_m-Z_m)(X_n+Z_n)-(X_m+Z_m)(X_n-Z_n))^2
+\end{gathered}
+
+Montgomery 曲线上的倍点和差分点加都可以仅用 x 坐标完成，结果也为 x 坐标。
+注意到差分点加需要用差，所以 Montgomery ladder 需要维护一个点对，使其差恒定。
+- https://en.wikipedia.org/wiki/Elliptic_curve_point_multiplication#Montgomery_ladder
+
+可以用数学归纳法理解 Montgomery ladder, 开始时两个点 $(R_0, R_1)$ 的差为 P，比如 $(\mathcal{O}, P)$。
+从乘数标量的二进制高位到低位，R_{0} 为结果
+- 如果当前位为 0，即 0bX 到 0bX0 为 $2R_0$，则 $(R_0, R_1) \leftarrow (2R_0, R_0+R_1)$
+- 如果当前位为 1，即 0bX 到 0bX1 为 $2R_0+P$，则 $(R_0, R_1) \leftarrow (R_0+R_1, 2R_1)$
+不难注意到，若 $R_1-R_0 = P$，则迭代后差依旧为 P
+
+Montgomery ladder 每轮都做一次倍点和一次差分点加，但是上述算法含分支判断，需要配合 cswap 做到真·恒定时间。
+- https://github.com/openssl/openssl/commit/4b7a4ba29cafa432fc4266fe6e59e60bc1c96332
 
 ** (twisted) Edwards
 Edwards $x^2+y^2=1+d \cdot x^2y^2$, twisted Edwards $ax^2+y^2=1+d \cdot x^2y^2$
@@ -249,7 +262,7 @@ typedef struct
 #+END_SRC
 ge 为 group element，fe 为 field element（类似[[F]]）。
 ge 有四种表示
-- aff 是仿射坐标，即 x-y 平面
+- aff 是仿射坐标，即 $x-y$ 平面
 - p2 是射影平面坐标 $x=X/Z, y=Y/Z$，用于倍点
 - p3 是扩展射影坐标 $x=X/Z, y=Y/Z, xy=T/Z$，用于加法和暴露接口
 - p1p1 $x=X/Z, y=Y/T$，用于中间结果，能方便地转 p2 或 p3
@@ -281,7 +294,7 @@ $(x_3,y_3)=(\frac{2xy}{1+dx^2y^2}, \frac{x^2+y^2}{1-dx^2y^2})$ \\
 再代入 $dx^2y^2=-x^2+y^2-1$ 消掉 d \\
 $(x_3, y_3)=(\frac{2xy}{y^2-x^2}, \frac{x^2+y^2}{2+x^2-y^2})$ \\
 使用射影坐标换元 \\
-$(x_3, y_3)=(\frac{X_3}{Z_3}, \frac{Y_3}{T_3})=(\frac{(X+Y)^2-X^2-Y^2}{-X^2+Y^2}, \frac{-X^2-Y^2)}{Z_3-2Z^2})$ \\
+$(x_3, y_3)=(\frac{X_3}{Z_3}, \frac{Y_3}{T_3})=(\frac{(X+Y)^2-X^2-Y^2}{-X^2+Y^2}, \frac{-X^2-Y^2}{Z_3-2Z^2})$ \\
 就理解了这段代码
 
 ** 点加
@@ -497,7 +510,7 @@ void fe25519_invert(fe25519 *r, const fe25519 *x)
   az[31] &= 127;
   az[31] |= 64;
 #+END_SRC
-- https://x25519.xargs.org
+- https://x25519.xargs.org/#:~:text=but%20five%20of%20those%20bits%20are%20%22clamped
 255 位置 0 254 位 置 1 为了限制私钥大小。
 上面的 [[h]] 提到了对于非质数阶曲线需要防范小子群攻击，通过将低三位置 0，由于曲线上任意点都能拆成小子群和质数群的分量和 $Q=Q_{low}+Q_{prime}$，
 乘 8 后小子群的分量就会消失 (%8 == 0)
