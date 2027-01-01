@@ -13,6 +13,8 @@
   (require 'htmlize)
   (require 'webfeeder))
 
+(setq user-full-name "dongdigua")
+
 (setq org-html-validation-link nil
       ;; https://emacs-china.org/t/org-emacs-script-org-publish-all/20782
       org-html-htmlize-output-type 'css
@@ -23,7 +25,7 @@
 (setq org-html-postamble-format
       '(("en"
          "
-<p>dongdigua CC BY-NC-SA 禁止转载到私域 <span class=\"copyright-note\"><button type=\"button\" aria-label=\"说明\">?</button><span class=\"copyright-note-text\">公众号，非自己托管的博客等</span></span></p>
+<p>dongdigua <a href=https://creativecommons.org/licenses/by-nc-sa/4.0/>CC BY-NC-SA 4.0</a> 禁止转载到私域 <span class=\"copyright-note\"><button type=\"button\" aria-label=\"说明\">?</button><span class=\"copyright-note-text\">公众号，非自己托管的博客等</span></span></p>
 <p>Feel free to <a href=https://www.geedea.pro/article/email-me/>email me</a> or open an issue to add comment</p>
 <p>Proudly made with Emacs Org mode</p>
 <p class=\"date\">Date: %d Size: PAGE_SIZE (≈ SWD_CO2 mg CO2e)</p>
@@ -51,6 +53,7 @@
          :html-doctype "html5"
          :html-html5-fancy t
          :html-head "<link rel='stylesheet' href='/css/main.css' /><link rel='stylesheet' href='/css/org.small.css' />"
+         :html-head-extra "<link rel=license href=https://creativecommons.org/licenses/by/4.0/>"
          ;; :html-head-include-default-style nil
          :html-link-home "https://dongdigua.github.io"
          :html-link-up "/posts"
@@ -75,6 +78,16 @@
   src)
 
 
+(defun my/webfeeder-cdata-escape (body)
+  ;; fixes "]]>" in wp_jailctf_2025.org
+  (if (stringp body)
+      (replace-regexp-in-string "]]>" "]]]]><![CDATA[>" body t t)
+    body))
+
+(advice-add 'webfeeder-body-libxml  :filter-return #'my/webfeeder-cdata-escape)
+(advice-add 'webfeeder-body-default :filter-return #'my/webfeeder-cdata-escape)
+
+
 (defun myweb-publish ()
      "Publish myweb."
      (interactive)
@@ -90,7 +103,7 @@
                             "projects.html"
                             "about.html"
                             "my_timeline.html"
-                            "kernel.html"
+                            "study4fun.html"
                             "404.html"
                             "xmr.html"
                             "index.html"))

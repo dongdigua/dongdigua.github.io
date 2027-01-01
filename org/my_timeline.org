@@ -1,4 +1,4 @@
-#+TITLE: 我的赛博大事记
+#+TITLE: 我的赛博大事记（大学之前）
 #+OPTIONS: toc:nil
 #+TAGS: git(g) blog(b) video(v)
 
